@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+
+{% block title %}Detection Result - Forgery Detection System{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-lg-10 mx-auto">
+            <h1 class="display-5 fw-bold mb-3 text-center">
+                <i class="fas fa-magnifying-glass me-2 text-primary"></i>Detection Result
+            </h1>
+        </div>
+    </div>
+
+    <!-- Main Result Section -->
+    <div class="row">
+        <div class="col-lg-10 mx-auto">
+            <!-- Result Card -->
+            <div class="card border-0 shadow-xl mb-4">
+                <div class="card-body p-5">
+                    <div class="row g-4">
+                        <!-- Image Preview Column -->
+                        <div class="col-md-5">
+                            <div class="preview-wrapper">
+                                <img 
+                                    src="{{ result.filepath }}" 
+                                    alt="Uploaded File" 
+                                    class="img-fluid rounded shadow"
+                                    style="max-height: 400px; width: 100%; object-fit: contain;"
+                                >
+                                <div class="mt-3 text-center">
+                                    <small class="text-muted d-block">{{ result.filename }}</small>
+                                    <small class="text-muted d-block">Uploaded File</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Result Details Column -->
+                        <div class="col-md-7">
+                            <!-- Detection Type Badge -->
+                            <div class="mb-4">
+                                <span class="badge bg-secondary fs-6">
+                                    {% if result.detection_type == 'Image' %}
+                                        <i class="fas fa-image me-1"></i>Image Detection
+                                    {% else %}
+                                        <i class="fas fa-file-image me-1"></i>Document Detection
+                                    {% endif %}
+                                </span>
+                            </div>
+
+                            <!-- Main Prediction Result -->
+                            <div class="mb-5">
+                                <h3 class="fw-bold mb-3">Analysis Result</h3>
+                                
+                                <div class="prediction-box p-4 rounded-lg mb-4" 
+                                     style="background-color: {% if result.is_fake %}#ffe6e6{% else %}#e6ffe6{% endif %};">
+                                    
+                                    <div class="d-flex align-items-center mb-3">
+                                        {% if result.is_fake %}
+                                            <div class="prediction-icon me-3">
+                                                <i class="fas fa-times-circle fa-3x" style="color: #dc3545;"></i>
+                                            </div>
+                                            <div>
+                                                <h4 class="mb-0 fw-bold text-danger">FORGED</h4>
+                                                <small class="text-muted">The image appears to be manipulated</small>
+                                            </div>
+                                        {% else %}
+                                            <div class="prediction-icon me-3">
+                                                <i class="fas fa-check-circle fa-3x" style="color: #28a745;"></i>
+                                            </div>
+                                            <div>
+                                                <h4 class="mb-0 fw-bold text-success">AUTHENTIC</h4>
+                                                <small class="text-muted">The image appears to be genuine</small>
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+
+                                <!-- Confidence Score -->
+                                <div class="confidence-section">
+                                    <h5 class="fw-bold mb-3">Confidence Score</h5>
+                                    
+                                    <!-- Progress Bar -->
+                                    <div class="confidence-bar mb-3">
+                                        <div class="d-flex justify-content-between mb-2">
+                                            <span class="fw-bold">Confidence Level</span>
+                                            <span class="badge bg-primary">{{ result.confidence_percentage }}%</span>
+                                        </div>
+                                        <div class="progress" style="height: 30px;">
+                                            <div 
+                                                class="progress-bar {% if result.is_fake %}bg-danger{% else %}bg-success{% endif %} fw-bold" 
+                                                role="progressbar" 
+                                                style="width: {{ result.confidence_percentage }}%; font-size: 14px;"
+                                                aria-valuenow="{{ result.confidence_percentage }}" 
+                                                aria-valuemin="0" 
+                                                aria-valuemax="100"
+                                            >
+                                                {{ result.confidence_percentage }}%
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Confidence Interpretation -->
+                                    <div class="alert alert-info small mt-4">
+                                        <i class="fas fa-info-circle me-2"></i>
+                                        <strong>What does this mean?</strong><br>
+                                        {% if result.confidence_percentage >= 90 %}
+                                            Very high confidence level. The model is highly confident in this prediction.
+                                        {% elif result.confidence_percentage >= 70 %}
+                                            High confidence level. The model is reasonably confident in this prediction.
+                                        {% else %}
+                                            Moderate confidence level. The result should be verified with other methods if critical decision is needed.
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Additional Information -->
+                            <div class="info-details">
+                                <h5 class="fw-bold mb-3">Detection Details</h5>
+                                <ul class="list-unstyled">
+                                    <li class="mb-2 pb-2 border-bottom">
+                                        <strong>Analysis Type:</strong> CNN Deep Learning Model
+                                    </li>
+                                    <li class="mb-2 pb-2 border-bottom">
+                                        <strong>Model Used:</strong> 
+                                        <span class="badge bg-primary">{{ result.model_used }}</span>
+                                    </li>
+                                    <li class="mb-2 pb-2 border-bottom">
+                                        <strong>Processing Method:</strong> Transfer Learning with Grad-CAM
+                                    </li>
+                                    <li class="mb-2 pb-2 border-bottom">
+                                        <strong>Processing Time:</strong> 
+                                        <span class="badge bg-secondary">{{ result.processing_time }}s</span>
+                                    </li>
+                                    <li>
+                                        <strong>Confidence:</strong> 
+                                        <span class="badge bg-primary">{{ result.confidence | round(4) }}</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Heatmap Visualization Section (if available) -->
+            {% if result.heatmap_path %}
+            <div class="card border-0 shadow-lg mb-4">
+                <div class="card-body p-5">
+                    <div class="row g-4">
+                        <div class="col-12">
+                            <h3 class="fw-bold mb-4">
+                                <i class="fas fa-fire text-danger me-2"></i>Tampering Region Heatmap Analysis (Grad-CAM)
+                            </h3>
+                            
+                            <!-- Heatmap Overlay Image -->
+                            <div class="heatmap-wrapper mb-4">
+                                <img 
+                                    src="{{ result.heatmap_path }}" 
+                                    alt="Heatmap Overlay" 
+                                    class="img-fluid rounded shadow"
+                                    style="max-height: 500px; width: 100%; object-fit: contain;"
+                                >
+                            </div>
+
+                            <!-- Heatmap Explanation -->
+                            <div class="alert alert-info">
+                                <h6 class="alert-heading fw-bold">
+                                    <i class="fas fa-lightbulb me-2"></i>How to Read the Heatmap
+                                </h6>
+                                <div class="row mt-3">
+                                    <div class="col-md-6">
+                                        <strong>Color Intensity:</strong>
+                                        <ul class="small">
+                                            <li><span style="color: #ff0000;">Red/Warm colors:</span> High probability of tampering</li>
+                                            <li><span style="color: #0000ff;">Blue/Cool colors:</span> Low probability of tampering</li>
+                                            <li><span style="color: #ffff00;">Yellow/Medium colors:</span> Medium probability</li>
+                                        </ul>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>Interpretation Tips:</strong>
+                                        <ul class="small">
+                                            <li>Bright red regions indicate suspicious areas</li>
+                                            <li>Compare with the original image to identify anomalies</li>
+                                            <li>Focus on artifact boundaries and color discontinuities</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Technical Details -->
+                            <div class="alert alert-secondary small">
+                                <strong><i class="fas fa-cog me-2"></i>Technical Details:</strong>
+                                This heatmap was generated using Gradient-weighted Class Activation Mapping (Grad-CAM), 
+                                which highlights the regions of the image that most influenced the model's decision. 
+                                The visualization overlay shows both the original image and the heatmap for better analysis.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+                <div class="col-lg-10 mx-auto">
+                    <div class="d-flex gap-3 justify-content-center">
+                        <!-- Upload Another Image -->
+                        {% if result.detection_type == 'Image' %}
+                        <a href="/detect-image" class="btn btn-primary btn-lg">
+                            <i class="fas fa-arrow-left me-2"></i>Upload Another Image
+                        </a>
+                        {% else %}
+                        <a href="/detect-document" class="btn btn-info btn-lg">
+                            <i class="fas fa-arrow-left me-2"></i>Upload Another Document
+                        </a>
+                        {% endif %}
+                        
+                        <!-- Go to Home -->
+                        <a href="/" class="btn btn-secondary btn-lg">
+                            <i class="fas fa-home me-2"></i>Back to Home
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Disclaimer Section -->
+            <div class="row">
+                <div class="col-lg-10 mx-auto">
+                    <div class="alert alert-warning" role="alert">
+                        <h6 class="alert-heading fw-bold">
+                            <i class="fas fa-exclamation-circle me-2"></i>Important Disclaimer
+                        </h6>
+                        <p class="mb-2">
+                            This system uses machine learning models trained on datasets of real and forged images/documents. 
+                            While the models achieve high accuracy, they are not 100% accurate. The results should be used as 
+                            an indication and not as a definitive proof of authenticity.
+                        </p>
+                        <p class="mb-0">
+                            For critical decisions, please consult with domain experts and use additional verification methods.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.card {
+    transition: all 0.3s ease;
+}
+
+.card:hover {
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.15) !important;
+}
+
+.prediction-box {
+    border-left: 5px solid;
+    border-color: {% if result.is_fake %}#dc3545{% else %}#28a745{% endif %};
+    transition: all 0.3s ease;
+}
+
+.prediction-box:hover {
+    transform: translateX(5px);
+}
+
+.progress-bar {
+    transition: width 0.6s ease;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.confidence-section {
+    background-color: #f8f9fa;
+    padding: 20px;
+    border-radius: 8px;
+    margin-top: 20px;
+}
+
+.info-details {
+    background-color: #f8f9fa;
+    padding: 20px;
+    border-radius: 8px;
+    margin-top: 20px;
+}
+
+.preview-wrapper {
+    border: 2px solid #dee2e6;
+    border-radius: 8px;
+    padding: 15px;
+    background-color: #f8f9fa;
+    text-align: center;
+}
+</style>
+{% endblock %}

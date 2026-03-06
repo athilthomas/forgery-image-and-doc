@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Error - Forgery Detection System{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row">
+        <div class="col-lg-8 mx-auto text-center">
+            <!-- Error Icon -->
+            <div class="mb-4">
+                <i class="fas fa-exclamation-circle fa-5x text-danger"></i>
+            </div>
+            
+            <!-- Error Message -->
+            <h1 class="display-5 fw-bold mb-3 text-danger">Oops! An Error Occurred</h1>
+            
+            <p class="lead text-muted mb-4">
+                {{ error if error else 'An unexpected error occurred while processing your request.' }}
+            </p>
+            
+            <!-- Action Buttons -->
+            <div class="d-flex gap-3 justify-content-center">
+                <a href="/" class="btn btn-primary btn-lg">
+                    <i class="fas fa-home me-2"></i>Go to Home
+                </a>
+                <button onclick="history.back()" class="btn btn-secondary btn-lg">
+                    <i class="fas fa-arrow-left me-2"></i>Go Back
+                </button>
+            </div>
+            
+            <!-- Additional Help -->
+            <div class="mt-5 text-start">
+                <div class="card border-0 bg-light">
+                    <div class="card-body">
+                        <h6 class="card-title fw-bold mb-3">
+                            <i class="fas fa-lightbulb me-2 text-warning"></i>Need Help?
+                        </h6>
+                        <ul class="list-unstyled small text-muted">
+                            <li class="mb-2">• Check that your file is in a supported format (JPG, PNG, GIF, BMP, TIFF)</li>
+                            <li class="mb-2">• Ensure the file size does not exceed 50 MB</li>
+                            <li class="mb-2">• Try uploading a different image or document</li>
+                            <li>• If the problem persists, please try again later</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

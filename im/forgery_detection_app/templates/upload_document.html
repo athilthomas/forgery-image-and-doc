@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+
+{% block title %}Document Forgery Detection - Upload{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <!-- Page Header -->
+    <div class="row mb-5">
+        <div class="col-lg-8 mx-auto">
+            <h1 class="display-5 fw-bold mb-3 text-center">
+                <i class="fas fa-file-image me-2 text-info"></i>Document Forgery Detection
+            </h1>
+            <p class="lead text-center text-muted">
+                Upload a document image to detect if it has been tampered with or forged
+            </p>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+            <!-- Error Message Display -->
+            {% if error %}
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                <strong>Error:</strong> {{ error }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endif %}
+
+            <!-- Upload Form Card -->
+            <div class="card border-0 shadow-lg">
+                <div class="card-body p-5">
+                    <form method="POST" enctype="multipart/form-data" id="documentUploadForm">
+                        <!-- File Upload Area -->
+                        <div class="upload-area mb-4">
+                            <div class="upload-zone border-2 border-dashed border-info rounded-lg p-5 text-center" id="uploadZone">
+                                <input 
+                                    type="file" 
+                                    name="file" 
+                                    id="fileInput" 
+                                    class="d-none" 
+                                    accept=".jpg,.jpeg,.png,.gif,.bmp,.tiff,.pdf"
+                                    required
+                                >
+                                
+                                <!-- Upload Icon and Text -->
+                                <div class="upload-icon mb-3">
+                                    <i class="fas fa-cloud-upload-alt fa-5x text-info"></i>
+                                </div>
+                                
+                                <h5 class="mb-2 fw-bold">Drag & Drop Your Document Here</h5>
+                                <p class="text-muted mb-3">or</p>
+                                
+                                <!-- File Select Button -->
+                                <button 
+                                    type="button" 
+                                    class="btn btn-info btn-lg"
+                                    onclick="document.getElementById('fileInput').click()"
+                                >
+                                    <i class="fas fa-folder-open me-2"></i>Select Document
+                                </button>
+                                
+                                <!-- File Info -->
+                                <p class="text-muted small mt-3 mb-0">
+                                    Supported formats: JPG, PNG, GIF, BMP, TIFF, PDF (Max 50 MB)
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- File Preview Section (Hidden Initially) -->
+                        <div id="previewSection" class="mb-4" style="display: none;">
+                            <h6 class="fw-bold mb-3">Preview:</h6>
+                            <div class="preview-container">
+                                <img id="documentPreview" src="" alt="Preview" class="img-fluid rounded" style="max-height: 300px;">
+                            </div>
+                            <div class="mt-3">
+                                <p class="mb-1"><small><strong>Selected File:</strong></small></p>
+                                <p class="text-muted small mb-0" id="fileNameDisplay"></p>
+                            </div>
+                        </div>
+
+                        <!-- Model Selection -->
+                        <div class="mb-4 p-4 bg-light rounded">
+                            <h6 class="fw-bold mb-3">
+                                <i class="fas fa-brain text-info me-2"></i>Select ML Model
+                            </h6>
+                            <div class="row">
+                                <div class="col-md-6 mb-2">
+                                    <label class="form-label">Detection Model</label>
+                                    <select name="model" class="form-select form-select-lg" required>
+                                        <option value="VGG16" selected>VGG16 (Balanced)</option>
+                                        <option value="ResNet50">ResNet50 (High Accuracy)</option>
+                                        <option value="InceptionV3">InceptionV3 (Precise)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-2">
+                                    <label class="form-label">Generate Heatmap</label>
+                                    <div class="form-check form-switch pt-2">
+                                        <input 
+                                            class="form-check-input" 
+                                            type="checkbox" 
+                                            name="heatmap" 
+                                            id="heatmapToggle"
+                                            value="on"
+                                            checked
+                                        >
+                                        <label class="form-check-label" for="heatmapToggle">
+                                            Show Tampering Regions (Grad-CAM)
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Submit and Cancel Buttons -->
+                        <div class="d-flex gap-3">
+                            <button type="submit" class="btn btn-info btn-lg flex-grow-1">
+                                <i class="fas fa-check-circle me-2"></i>Analyze Document
+                            </button>
+                            <button type="reset" class="btn btn-secondary btn-lg">
+                                <i class="fas fa-redo me-2"></i>Clear
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Information Section -->
+            <div class="row mt-5">
+                <!-- About Detection -->
+                <div class="col-md-6 mb-4">
+                    <div class="info-card card border-0 shadow-sm">
+                        <div class="card-body">
+                            <h6 class="card-title fw-bold mb-3">
+                                <i class="fas fa-info-circle text-info me-2"></i>About Document Forgery Detection
+                            </h6>
+                            <p class="card-text small text-muted">
+                                Our system detects various types of document forgeries:
+                            </p>
+                            <ul class="list-unstyled small text-muted">
+                                <li class="mb-1">✓ Scanned Document Tampering</li>
+                                <li class="mb-1">✓ Digital Document Forgery</li>
+                                <li class="mb-1">✓ Text Manipulation</li>
+                                <li class="mb-1">✓ Signature Forgery Detection</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Supported Formats -->
+                <div class="col-md-6 mb-4">
+                    <div class="info-card card border-0 shadow-sm">
+                        <div class="card-body">
+                            <h6 class="card-title fw-bold mb-3">
+                                <i class="fas fa-file-alt text-success me-2"></i>Supported Formats
+                            </h6>
+                            <p class="card-text small text-muted mb-0">
+                                <strong>Image Formats:</strong> JPG, JPEG, PNG, GIF, BMP, TIFF<br>
+                                <strong>Document Formats:</strong> PDF (scanned)<br>
+                                <strong>Max File Size:</strong> 50 MB<br>
+                                <strong>Recommended:</strong> High-quality scans
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Security Information -->
+            <div class="alert alert-primary mt-5" role="alert">
+                <i class="fas fa-lock me-2"></i>
+                <strong>Security Notice:</strong> All uploaded files are processed securely and are not stored permanently. 
+                Your documents are analyzed and then automatically deleted.
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Custom JavaScript for Upload Functionality -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput = document.getElementById('fileInput');
+    const previewSection = document.getElementById('previewSection');
+    const documentPreview = document.getElementById('documentPreview');
+    const fileNameDisplay = document.getElementById('fileNameDisplay');
+    const uploadForm = document.getElementById('documentUploadForm');
+
+    // Drag and Drop Events
+    uploadZone.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        uploadZone.classList.add('dragover');
+    });
+
+    uploadZone.addEventListener('dragleave', function(e) {
+        e.preventDefault();
+        uploadZone.classList.remove('dragover');
+    });
+
+    uploadZone.addEventListener('drop', function(e) {
+        e.preventDefault();
+        uploadZone.classList.remove('dragover');
+        
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            fileInput.files = files;
+            handleFileSelect();
+        }
+    });
+
+    // File Input Change Event
+    fileInput.addEventListener('change', handleFileSelect);
+
+    // Handle File Selection
+    function handleFileSelect() {
+        const file = fileInput.files[0];
+        
+        if (!file) {
+            previewSection.style.display = 'none';
+            return;
+        }
+
+        // Validate file type
+        const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/tiff', 'application/pdf'];
+        if (!validTypes.includes(file.type)) {
+            alert('Invalid file type. Please upload a document image or PDF.');
+            fileInput.value = '';
+            previewSection.style.display = 'none';
+            return;
+        }
+
+        // Validate file size (50 MB)
+        if (file.size > 50 * 1024 * 1024) {
+            alert('File size exceeds 50 MB limit.');
+            fileInput.value = '';
+            previewSection.style.display = 'none';
+            return;
+        }
+
+        // Display preview for images
+        if (file.type !== 'application/pdf') {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                documentPreview.src = e.target.result;
+                fileNameDisplay.textContent = file.name + ' (' + (file.size / 1024 / 1024).toFixed(2) + ' MB)';
+                previewSection.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        } else {
+            // For PDF, show file info only
+            fileNameDisplay.textContent = file.name + ' (' + (file.size / 1024 / 1024).toFixed(2) + ' MB) - PDF Document';
+            documentPreview.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"%3E%3Crect width="100" height="100" fill="%23e9ecef"/%3E%3Ctext x="50" y="50" text-anchor="middle" dy=".3em" fill="%23495057" font-size="14" font-weight="bold"%3EPDF%3C/text%3E%3C/svg%3E';
+            previewSection.style.display = 'block';
+        }
+    }
+
+    // Add loading state to form submission
+    uploadForm.addEventListener('submit', function(e) {
+        const submitBtn = uploadForm.querySelector('button[type="submit"]');
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Analyzing...';
+        submitBtn.disabled = true;
+    });
+});
+</script>
+
+<style>
+.upload-zone {
+    transition: all 0.3s ease;
+    cursor: pointer;
+    background-color: #f8f9fa;
+}
+
+.upload-zone:hover {
+    background-color: #e7f5ff;
+    border-color: #74c0fc !important;
+}
+
+.upload-zone.dragover {
+    background-color: #e7f5ff;
+    border-color: #0099ff !important;
+    box-shadow: 0 0 20px rgba(0, 153, 255, 0.3);
+}
+
+.info-card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.info-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1) !important;
+}
+</style>
+{% endblock %}

@@ -1,0 +1,2 @@
+# This file ensures the results directory is tracked by git
+# Heatmap images will be saved to this directory

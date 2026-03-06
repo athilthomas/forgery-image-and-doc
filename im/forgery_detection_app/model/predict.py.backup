@@ -1,0 +1,640 @@
+"""
+Model Prediction Module for Forgery Detection
+==============================================
+This module handles loading pre-trained CNN models and making predictions.
+It wraps the existing model training and inference logic.
+
+Supported Models:
+- VGG16
+- ResNet50
+- InceptionV3
+
+Features:
+- Grad-CAM visualization for tampered region highlighting
+- Model selection and switching
+- Batch prediction
+- Heatmap generation
+"""
+
+import os
+import torch
+import torch.nn as nn
+import torch.onnx
+from torchvision import transforms, models
+from PIL import Image
+import numpy as np
+import logging
+from pathlib import Path
+import cv2
+from datetime import datetime
+import sys
+
+# Add src directory to path for importing custom CNN
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+
+logger = logging.getLogger(__name__)
+
+# ============================================================================
+# CONFIGURATION
+# ============================================================================
+
+# Base path for pre-trained models
+BASE_DIR = Path(__file__).parent.parent
+APP_DIR = BASE_DIR  # forgery_detection_app directory
+DATA_DIR = BASE_DIR.parent / 'data'  # Go up one level to find shared data directory
+MODEL_DIR = DATA_DIR / 'output' / 'pre_trained_cnn'
+RESULTS_DIR = APP_DIR / 'static' / 'results'
+
+# Device configuration
+DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+logger.info(f"Using device: {DEVICE}")
+
+# Create results directory
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
+# Model file mapping
+MODEL_MAPPING = {
+    'image': [
+        'CASIA2_NoRot_LR001_b200_nodrop.pt',
+        'CASIA2_WithRot_LR001_b128_nodrop.pt',
+        'NC16_WithRot_LR001_b128_withdrop.pt'
+    ],
+    'document': [
+        'CASIA2_NoRot_LR001_b200_nodrop.pt',
+        'NC16_NoRot_LR001_b32_withdrop.pt'
+    ]
+}
+
+# Image preprocessing configuration
+IMAGE_SIZE = 128  # Model trained on 128x128 patches (not 224x224)
+NORMALIZE_MEAN = [0.485, 0.456, 0.406]
+NORMALIZE_STD = [0.229, 0.224, 0.225]
+
+# ============================================================================
+# GRAD-CAM IMPLEMENTATION
+# ============================================================================
+
+class GradCAM:
+    """
+    Gradient-weighted Class Activation Mapping for visualization of model predictions.
+    Highlights regions in the input image that contribute most to the model's prediction.
+    """
+    
+    def __init__(self, model, target_layer):
+        """
+        Initialize Grad-CAM.
+        
+        Args:
+            model: PyTorch model
+            target_layer: Target layer for gradient computation
+        """
+        self.model = model
+        self.target_layer = target_layer
+        self.gradients = None
+        self.activations = None
+        self.handles = []
+        
+        self._register_hooks()
+    
+    def _register_hooks(self):
+        """Register forward and backward hooks."""
+        def forward_hook(module, input, output):
+            self.activations = output.detach()
+        
+        def backward_hook(module, grad_input, grad_output):
+            self.gradients = grad_output[0].detach()
+        
+        # Register hooks
+        forward_handle = self.target_layer.register_forward_hook(forward_hook)
+        backward_handle = self.target_layer.register_backward_hook(backward_hook)
+        
+        self.handles = [forward_handle, backward_handle]
+    
+    def generate_cam(self, input_tensor, target_class=None):
+        """
+        Generate Class Activation Map.
+        
+        Args:
+            input_tensor: Input image tensor
+            target_class: Target class for visualization
+            
+        Returns:
+            cam: Class activation map (H x W)
+        """
+        # Forward pass
+        self.model.eval()
+        output = self.model(input_tensor)
+        
+        if target_class is None:
+            target_class = output.argmax(dim=1).item()
+        
+        # Zero gradients
+        self.model.zero_grad()
+        
+        # Backward pass
+        target_score = output[0, target_class]
+        target_score.backward()
+        
+        # Compute Grad-CAM
+        gradients = self.gradients[0].transpose(0, 1).transpose(1, 2)  # H x W x C
+        activations = self.activations[0].transpose(0, 1).transpose(1, 2)  # H x W x C
+        
+        weights = gradients.mean(dim=(0, 1))  # C
+        
+        cam = torch.zeros(activations.shape[0], activations.shape[1], device=activations.device)
+        for i in range(len(weights)):
+            cam += weights[i] * activations[:, :, i]
+        
+        # ReLU and normalize
+        cam = torch.relu(cam)
+        cam = cam / (cam.max() + 1e-8)
+        
+        return cam.cpu().numpy()
+    
+    def cleanup(self):
+        """Remove registered hooks."""
+        for handle in self.handles:
+            handle.remove()
+
+
+# ============================================================================
+# IMAGE PREPROCESSING
+# ============================================================================
+
+def get_image_transforms():
+    """
+    Get image transformation pipeline for model inference.
+    Applies normalization and resizing to match training data.
+    
+    Returns:
+        torchvision.transforms.Compose: Composition of image transforms
+    """
+    return transforms.Compose([
+        transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)),
+        transforms.ToTensor(),
+        transforms.Normalize(
+            mean=NORMALIZE_MEAN,
+            std=NORMALIZE_STD
+        )
+    ])
+
+
+def load_and_preprocess_image(image_path):
+    """
+    Load and preprocess image for model inference.
+    
+    Args:
+        image_path (str): Path to the image file
+        
+    Returns:
+        torch.Tensor: Preprocessed image tensor
+        
+    Raises:
+        ValueError: If image cannot be loaded
+    """
+    try:
+        # Open image
+        image = Image.open(image_path).convert('RGB')
+        
+        # Apply transforms
+        transform = get_image_transforms()
+        image_tensor = transform(image)
+        
+        # Add batch dimension
+        image_tensor = image_tensor.unsqueeze(0)
+        
+        return image_tensor
+        
+    except Exception as e:
+        logger.error(f"Error preprocessing image {image_path}: {str(e)}")
+        raise ValueError(f"Cannot load image: {str(e)}")
+
+
+def generate_heatmap_overlay(image_path, cam, output_path):
+    """
+    Generate heatmap overlay on original image.
+    
+    Args:
+        image_path: Path to original image
+        cam: Class activation map (numpy array)
+        output_path: Path to save heatmap result
+        
+    Returns:
+        output_path: Path to generated heatmap
+    """
+    try:
+        # Load original image
+        original_image = cv2.imread(image_path)
+        original_image = cv2.cvtColor(original_image, cv2.COLOR_BGR2RGB)
+        
+        # Resize CAM to match image size
+        height, width = original_image.shape[:2]
+        cam_resized = cv2.resize(cam, (width, height))
+        
+        # Normalize CAM to 0-255
+        cam_normalized = (cam_resized * 255).astype(np.uint8)
+        
+        # Create heatmap
+        heatmap = cv2.applyColorMap(cam_normalized, cv2.COLORMAP_JET)
+        heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
+        
+        # Overlay heatmap on original image
+        alpha = 0.4
+        overlay = cv2.addWeighted(original_image, 1 - alpha, heatmap, alpha, 0)
+        
+        # Create side-by-side comparison
+        comparison = np.hstack([original_image, overlay])
+        
+        # Save results
+        comparison_bgr = cv2.cvtColor(comparison, cv2.COLOR_RGB2BGR)
+        cv2.imwrite(output_path, comparison_bgr)
+        
+        logger.info(f"Heatmap saved to {output_path}")
+        return output_path
+        
+    except Exception as e:
+        logger.error(f"Error generating heatmap: {str(e)}")
+        return None
+
+
+
+
+# ============================================================================
+# MODEL LOADER
+# ============================================================================
+
+class ForgerDetector:
+    """
+    Base class for forgery detection using pre-trained CNN models.
+    Supports model selection, Grad-CAM visualization, and heatmap generation.
+    """
+    
+    SUPPORTED_MODELS = ['VGG16', 'ResNet50', 'InceptionV3']
+    
+    def __init__(self, model_type='image', model_name='VGG16'):
+        """
+        Initialize the forgery detector.
+        
+        Args:
+            model_type (str): Type of detector ('image' or 'document')
+            model_name (str): Model architecture to use
+        """
+        self.model_type = model_type
+        self.model = None
+        self.device = DEVICE
+        self.model_path = None
+        self.model_name = model_name
+        self.grad_cam = None
+        
+        # Load the specified model
+        self._load_model()
+    
+    def _load_model(self):
+        """
+        Load pre-trained model from saved checkpoint.
+        Tries to load models in priority order.
+        """
+        model_files = MODEL_MAPPING.get(self.model_type, [])
+        
+        logger.info(f"Attempting to load {self.model_type} model")
+        logger.info(f"Model directory: {MODEL_DIR}")
+        logger.info(f"Model files to try: {model_files}")
+        
+        for model_file in model_files:
+            model_path = MODEL_DIR / model_file
+            
+            if model_path.exists():
+                try:
+                    logger.info(f"Loading model: {model_file}")
+                    
+                    # Load the saved model state
+                    checkpoint = torch.load(str(model_path), map_location=self.device)
+                    
+                    # Get model state dict
+                    if isinstance(checkpoint, dict) and 'model_state_dict' in checkpoint:
+                        state_dict = checkpoint['model_state_dict']
+                        model_config = checkpoint.get('config', {})
+                    else:
+                        # Direct model state dict
+                        state_dict = checkpoint
+                        model_config = {}
+                    
+                    # Determine model architecture
+                    model_arch = model_config.get('architecture', self.model_name.lower())
+                    
+                    # Load model architecture
+                    self.model = self._build_model_architecture(model_arch)
+                    logger.info(f"Model architecture built: {type(self.model).__name__}")
+                    
+                    # Load trained weights
+                    self.model.load_state_dict(state_dict, strict=False)
+                    logger.info(f"Trained weights loaded")
+                    
+                    # Set to evaluation mode
+                    self.model.eval()
+                    self.model.to(self.device)
+                    logger.info(f"Model set to eval mode and moved to {self.device}")
+                    
+                    # Setup Grad-CAM for visualization
+                    self._setup_grad_cam()
+                    
+                    self.model_path = str(model_path)
+                    logger.info(f"Model loaded successfully: {model_file}")
+                    return
+                    
+                except Exception as e:
+                    logger.error(f"Failed to load model {model_file}: {type(e).__name__}: {str(e)}", exc_info=True)
+                    continue
+        
+        logger.error(f"No model found for {self.model_type} detection in {MODEL_DIR}")
+    
+    def _build_model_architecture(self, architecture='custom_cnn'):
+        """
+        Build model architecture.
+        Uses the custom CNN architecture from src/cnn/cnn.py
+        
+        Args:
+            architecture (str): Model architecture name (ignored, always uses custom CNN)
+            
+        Returns:
+            torch.nn.Module: Model instance
+        """
+        try:
+            # Ensure parent directory is in sys.path for importing src.cnn.cnn
+            parent_dir = Path(__file__).parent.parent.parent
+            if str(parent_dir) not in sys.path:
+                sys.path.insert(0, str(parent_dir))
+                logger.info(f"Added to sys.path: {parent_dir}")
+            
+            # Import the custom CNN class
+            from src.cnn.cnn import CNN
+            logger.info("Custom CNN imported successfully")
+            return CNN()
+        except ImportError as e:
+            logger.error(f"Cannot import custom CNN from src.cnn.cnn: {str(e)}", exc_info=True)
+            raise RuntimeError(f"Custom CNN model architecture not found: {str(e)}")
+    
+    def _setup_grad_cam(self):
+        """Setup Grad-CAM for the model."""
+        try:
+            # For custom CNN, use the final conv layer
+            if hasattr(self.model, 'conv8'):
+                # Custom CNN architecture
+                target_layer = self.model.conv8
+            elif isinstance(self.model, models.VGG):
+                target_layer = self.model.features[-1]
+            elif isinstance(self.model, models.ResNet):
+                target_layer = self.model.layer4[-1]
+            elif isinstance(self.model, models.Inception3):
+                target_layer = self.model.Mixed_7c
+            else:
+                target_layer = None
+            
+            if target_layer is not None:
+                self.grad_cam = GradCAM(self.model, target_layer)
+                logger.info("Grad-CAM setup successful")
+        except Exception as e:
+            logger.warning(f"Failed to setup Grad-CAM: {str(e)}")
+    
+    def predict(self, image_path, generate_heatmap=False):
+        """
+        Make prediction on an image.
+        
+        Args:
+            image_path (str): Path to the image file
+            generate_heatmap (bool): Whether to generate Grad-CAM heatmap
+            
+        Returns:
+            dict: Prediction result with label and confidence
+        """
+        if self.model is None:
+            raise RuntimeError("Model not loaded. Cannot make predictions.")
+        
+        try:
+            # Preprocess image
+            image_tensor = load_and_preprocess_image(image_path)
+            image_tensor = image_tensor.to(self.device)
+            
+            # Make prediction
+            with torch.no_grad():
+                outputs = self.model(image_tensor)
+                probabilities = torch.nn.functional.softmax(outputs, dim=1)
+                confidence, predicted_class = torch.max(probabilities, 1)
+                
+                confidence_value = confidence.item()
+                predicted_class_value = predicted_class.item()
+                label = 'FAKE' if predicted_class_value == 1 else 'REAL'
+                scores = probabilities[0].cpu().numpy().tolist()
+            
+            result = {
+                'label': label,
+                'confidence': confidence_value,
+                'raw_scores': scores,
+                'predicted_class': predicted_class_value,
+                'model_used': self.model_name,
+                'heatmap_path': None
+            }
+            
+            # Generate heatmap if requested
+            if generate_heatmap and self.grad_cam is not None:
+                try:
+                    # Generate Grad-CAM
+                    image_tensor_with_grad = load_and_preprocess_image(image_path)
+                    image_tensor_with_grad = image_tensor_with_grad.to(self.device)
+                    image_tensor_with_grad.requires_grad = True
+                    
+                    cam = self.grad_cam.generate_cam(image_tensor_with_grad)
+                    
+                    # Save heatmap
+                    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                    heatmap_filename = f"heatmap_{timestamp}.png"
+                    heatmap_path = RESULTS_DIR / heatmap_filename
+                    
+                    generate_heatmap_overlay(image_path, cam, str(heatmap_path))
+                    result['heatmap_path'] = f"results/{heatmap_filename}"
+                except Exception as e:
+                    logger.warning(f"Failed to generate heatmap: {str(e)}")
+            
+            logger.info(f"Prediction: {label} (confidence: {confidence_value:.4f}, model: {self.model_name})")
+            return result
+                
+        except Exception as e:
+            logger.error(f"Error during prediction: {str(e)}")
+            raise RuntimeError(f"Prediction failed: {str(e)}")
+
+
+# ============================================================================
+# SPECIALIZED DETECTORS
+# ============================================================================
+
+class ImageForgerDetector(ForgerDetector):
+    """
+    Specialized detector for image forgery detection.
+    Uses the best performing image forgery model.
+    """
+    
+    def __init__(self, model_name='VGG16'):
+        """Initialize image forgery detector."""
+        super().__init__(model_type='image', model_name=model_name)
+    
+    def predict_with_heatmap(self, image_path):
+        """Predict with heatmap generation."""
+        return self.predict(image_path, generate_heatmap=True)
+
+
+class DocumentForgerDetector(ForgerDetector):
+    """
+    Specialized detector for document forgery detection.
+    Uses the best performing document forgery model.
+    """
+    
+    def __init__(self, model_name='VGG16'):
+        """Initialize document forgery detector."""
+        super().__init__(model_type='document', model_name=model_name)
+
+
+# ============================================================================
+# DETECTOR FACTORY
+# ============================================================================
+
+class DetectorFactory:
+    """Factory for creating detectors with specific models."""
+    
+    _detectors = {}
+    
+    @classmethod
+    def get_image_detector(cls, model_name='VGG16'):
+        """Get or create image detector with specified model."""
+        key = f"image_{model_name}"
+        
+        # Return cached detector only if it has a valid model
+        if key in cls._detectors:
+            detector = cls._detectors[key]
+            if detector.model is not None:
+                logger.debug(f"Returning cached detector for {key}")
+                return detector
+            else:
+                logger.warning(f"Removing broken cached detector for {key}")
+                del cls._detectors[key]
+        
+        # Create new detector
+        logger.info(f"Creating new detector for {key}")
+        detector = ImageForgerDetector(model_name)
+        
+        # Only cache if model loaded successfully
+        if detector.model is not None:
+            cls._detectors[key] = detector
+            logger.info(f"Cached detector for {key}")
+        else:
+            logger.error(f"Failed to load model for {key}, not caching")
+        
+        return detector
+    
+    @classmethod
+    def get_document_detector(cls, model_name='VGG16'):
+        """Get or create document detector with specified model."""
+        key = f"document_{model_name}"
+        
+        # Return cached detector only if it has a valid model
+        if key in cls._detectors:
+            detector = cls._detectors[key]
+            if detector.model is not None:
+                logger.debug(f"Returning cached detector for {key}")
+                return detector
+            else:
+                logger.warning(f"Removing broken cached detector for {key}")
+                del cls._detectors[key]
+        
+        # Create new detector
+        logger.info(f"Creating new detector for {key}")
+        detector = DocumentForgerDetector(model_name)
+        
+        # Only cache if model loaded successfully
+        if detector.model is not None:
+            cls._detectors[key] = detector
+            logger.info(f"Cached detector for {key}")
+        else:
+            logger.error(f"Failed to load model for {key}, not caching")
+        
+        return detector
+    
+    @classmethod
+    def clear_cache(cls):
+        """Clear detector cache."""
+        cls._detectors.clear()
+        logger.info("Cleared detector cache")
+
+
+# ============================================================================
+# UTILITY FUNCTIONS FOR BATCH PREDICTION
+# ============================================================================
+
+def batch_predict(image_paths, detector):
+    """
+    Make predictions on multiple images.
+    
+    Args:
+        image_paths (list): List of image file paths
+        detector (ForgerDetector): Detector instance
+        
+    Returns:
+        list: List of prediction results
+    """
+    results = []
+    
+    for image_path in image_paths:
+        try:
+            result = detector.predict(image_path)
+            result['image_path'] = image_path
+            results.append(result)
+        except Exception as e:
+            logger.error(f"Error predicting {image_path}: {str(e)}")
+            results.append({
+                'image_path': image_path,
+                'error': str(e)
+            })
+    
+    return results
+
+
+# ============================================================================
+# MODEL VERIFICATION
+# ============================================================================
+
+def verify_models():
+    """
+    Verify that pre-trained models exist and can be loaded.
+    
+    Returns:
+        dict: Status of model availability
+    """
+    status = {
+        'models_directory': str(MODEL_DIR),
+        'models_exist': MODEL_DIR.exists(),
+        'image_models': [],
+        'document_models': []
+    }
+    
+    if MODEL_DIR.exists():
+        for model_file in MODEL_MAPPING['image']:
+            path = MODEL_DIR / model_file
+            status['image_models'].append({
+                'name': model_file,
+                'exists': path.exists(),
+                'size_mb': path.stat().st_size / (1024*1024) if path.exists() else 0
+            })
+        
+        for model_file in MODEL_MAPPING['document']:
+            path = MODEL_DIR / model_file
+            status['document_models'].append({
+                'name': model_file,
+                'exists': path.exists(),
+                'size_mb': path.stat().st_size / (1024*1024) if path.exists() else 0
+            })
+    
+    return status
+
+
+def get_available_models():
+    """Get list of available model architectures."""
+    return ForgerDetector.SUPPORTED_MODELS

@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Forgery Detection System{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section text-center py-5 mb-5">
+    <div class="container">
+        <!-- Main Heading -->
+        <h1 class="display-4 fw-bold mb-3 text-primary">
+            <i class="fas fa-shield-alt me-3"></i>Forgery Detection System
+        </h1>
+        
+        <!-- Subheading -->
+        <p class="lead text-muted mb-4">
+            Advanced AI-powered detection of forged images and documents using deep learning
+        </p>
+        
+        <!-- Description -->
+        <p class="fs-5 text-secondary mb-5">
+            Leverage state-of-the-art CNN models (VGG16, ResNet50, InceptionV3) to detect forged 
+            images and documents with high accuracy.
+        </p>
+    </div>
+</section>
+
+<!-- Features Section -->
+<section class="features-section mb-5">
+    <div class="container">
+        <h2 class="text-center mb-5 fw-bold">Features</h2>
+        
+        <div class="row g-4">
+            <!-- Feature 1: Fast Detection -->
+            <div class="col-md-6 col-lg-3">
+                <div class="feature-card card h-100 text-center border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <div class="feature-icon mb-3">
+                            <i class="fas fa-bolt fa-3x text-warning"></i>
+                        </div>
+                        <h5 class="card-title fw-bold">Fast Detection</h5>
+                        <p class="card-text text-muted">
+                            Get instant results in seconds using GPU-accelerated deep learning
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Feature 2: High Accuracy -->
+            <div class="col-md-6 col-lg-3">
+                <div class="feature-card card h-100 text-center border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <div class="feature-icon mb-3">
+                            <i class="fas fa-bullseye fa-3x text-success"></i>
+                        </div>
+                        <h5 class="card-title fw-bold">High Accuracy</h5>
+                        <p class="card-text text-muted">
+                            Trained on large datasets for reliable forgery detection
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Feature 3: Multiple File Types -->
+            <div class="col-md-6 col-lg-3">
+                <div class="feature-card card h-100 text-center border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <div class="feature-icon mb-3">
+                            <i class="fas fa-file-image fa-3x text-info"></i>
+                        </div>
+                        <h5 class="card-title fw-bold">Multiple Formats</h5>
+                        <p class="card-text text-muted">
+                            Supports JPG, PNG, GIF, BMP, TIFF and more image formats
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Feature 4: Easy to Use -->
+            <div class="col-md-6 col-lg-3">
+                <div class="feature-card card h-100 text-center border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <div class="feature-icon mb-3">
+                            <i class="fas fa-mouse-pointer fa-3x text-danger"></i>
+                        </div>
+                        <h5 class="card-title fw-bold">Easy to Use</h5>
+                        <p class="card-text text-muted">
+                            Simple drag-and-drop interface with clear result visualization
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Detection Options Section -->
+<section class="detection-options mb-5">
+    <div class="container">
+        <h2 class="text-center mb-5 fw-bold">Choose Detection Type</h2>
+        
+        <div class="row g-4">
+            <!-- Image Detection Option -->
+            <div class="col-lg-6">
+                <div class="detection-card card border-0 shadow-lg h-100">
+                    <div class="card-body p-5">
+                        <!-- Icon -->
+                        <div class="text-center mb-4">
+                            <i class="fas fa-image fa-5x text-primary"></i>
+                        </div>
+                        
+                        <!-- Title and Description -->
+                        <h3 class="card-title text-center fw-bold mb-3">Image Forgery Detection</h3>
+                        <p class="card-text text-center text-muted mb-4">
+                            Detect forged images with copy-move forgery detection, splicing detection, 
+                            and other manipulation techniques.
+                        </p>
+                        
+                        <!-- Features List -->
+                        <ul class="list-unstyled mb-4">
+                            <li class="mb-2">
+                                <i class="fas fa-check-circle text-success me-2"></i>
+                                High-resolution image support
+                            </li>
+                            <li class="mb-2">
+                                <i class="fas fa-check-circle text-success me-2"></i>
+                                Instant forgery analysis
+                            </li>
+                            <li class="mb-2">
+                                <i class="fas fa-check-circle text-success me-2"></i>
+                                Confidence score indication
+                            </li>
+                            <li class="mb-2">
+                                <i class="fas fa-check-circle text-success me-2"></i>
+                                Multiple CNN models
+                            </li>
+                        </ul>
+                        
+                        <!-- Button -->
+                        <div class="text-center">
+                            <a href="/detect-image" class="btn btn-primary btn-lg">
+                                <i class="fas fa-arrow-right me-2"></i>Start Image Detection
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Document Detection Option -->
+            <div class="col-lg-6">
+                <div class="detection-card card border-0 shadow-lg h-100">
+                    <div class="card-body p-5">
+                        <!-- Icon -->
+                        <div class="text-center mb-4">
+                            <i class="fas fa-file-image fa-5x text-info"></i>
+                        </div>
+                        
+                        <!-- Title and Description -->
+                        <h3 class="card-title text-center fw-bold mb-3">Document Forgery Detection</h3>
+                        <p class="card-text text-center text-muted mb-4">
+                            Identify forged documents including scanned documents, PDFs, 
+                            and digital document tamper detection.
+                        </p>
+                        
+                        <!-- Features List -->
+                        <ul class="list-unstyled mb-4">
+                            <li class="mb-2">
+                                <i class="fas fa-check-circle text-success me-2"></i>
+                                Document image analysis
+                            </li>
+                            <li class="mb-2">
+                                <i class="fas fa-check-circle text-success me-2"></i>
+                                Tampering detection
+                            </li>
+                            <li class="mb-2">
+                                <i class="fas fa-check-circle text-success me-2"></i>
+                                Digital signature verification
+                            </li>
+                            <li class="mb-2">
+                                <i class="fas fa-check-circle text-success me-2"></i>
+                                Professional accuracy
+                            </li>
+                        </ul>
+                        
+                        <!-- Button -->
+                        <div class="text-center">
+                            <a href="/detect-document" class="btn btn-info btn-lg">
+                                <i class="fas fa-arrow-right me-2"></i>Start Document Detection
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- How It Works Section -->
+<section class="how-it-works py-5 bg-light">
+    <div class="container">
+        <h2 class="text-center mb-5 fw-bold">How It Works</h2>
+        
+        <div class="row g-4">
+            <div class="col-md-3 text-center">
+                <div class="step-circle mb-3">
+                    <h3 class="step-number">1</h3>
+                </div>
+                <h5 class="fw-bold">Upload Image/Document</h5>
+                <p class="text-muted small">
+                    Select and upload an image or document you want to analyze
+                </p>
+            </div>
+            
+            <div class="col-md-3 text-center">
+                <div class="step-circle mb-3">
+                    <h3 class="step-number">2</h3>
+                </div>
+                <h5 class="fw-bold">Processing</h5>
+                <p class="text-muted small">
+                    AI model analyzes the uploaded file for signs of forgery
+                </p>
+            </div>
+            
+            <div class="col-md-3 text-center">
+                <div class="step-circle mb-3">
+                    <h3 class="step-number">3</h3>
+                </div>
+                <h5 class="fw-bold">Analysis</h5>
+                <p class="text-muted small">
+                    Deep learning model extracts features and makes prediction
+                </p>
+            </div>
+            
+            <div class="col-md-3 text-center">
+                <div class="step-circle mb-3">
+                    <h3 class="step-number">4</h3>
+                </div>
+                <h5 class="fw-bold">Get Results</h5>
+                <p class="text-muted small">
+                    View prediction and confidence score instantly
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Technology Stack Section -->
+<section class="tech-stack py-5">
+    <div class="container">
+        <h2 class="text-center mb-5 fw-bold">Technology Stack</h2>
+        
+        <div class="row g-4">
+            <div class="col-md-4 text-center">
+                <div class="tech-badge">
+                    <i class="fas fa-brain fa-3x text-primary mb-3"></i>
+                    <h5 class="fw-bold">Deep Learning</h5>
+                    <p class="text-muted small">PyTorch & TensorFlow</p>
+                </div>
+            </div>
+            
+            <div class="col-md-4 text-center">
+                <div class="tech-badge">
+                    <i class="fas fa-network-wired fa-3x text-info mb-3"></i>
+                    <h5 class="fw-bold">CNN Models</h5>
+                    <p class="text-muted small">VGG16, ResNet50, InceptionV3</p>
+                </div>
+            </div>
+            
+            <div class="col-md-4 text-center">
+                <div class="tech-badge">
+                    <i class="fas fa-globe fa-3x text-success mb-3"></i>
+                    <h5 class="fw-bold">Web Framework</h5>
+                    <p class="text-muted small">Flask & Bootstrap 5</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

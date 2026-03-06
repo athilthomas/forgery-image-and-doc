@@ -1,0 +1,63 @@
+# Python Requirements for Forgery Detection Flask Application
+# ===========================================================
+# Install with: pip install -r requirements.txt
+
+# Web Framework
+Flask==2.3.3
+Flask-cors==4.0.0
+Werkzeug==2.3.7
+
+# Database
+SQLAlchemy==2.0.20
+Flask-SQLAlchemy==3.0.5
+
+# Deep Learning & Machine Learning
+torch
+torchvision
+numpy==1.26.0
+Pillow==10.0.0
+opencv-python==4.8.0.76
+
+# PDF Processing
+pyMuPDF==1.27.1
+pdf2image==1.16.3
+PyPDF2==3.0.1
+# Data Processing
+pandas==2.1.0
+scikit-learn==1.3.0
+scipy==1.11.2
+matplotlib==3.7.2
+
+# Configuration Management
+python-dotenv==1.0.0
+click==8.1.7
+
+# API Documentation
+Flask-RESTful==0.3.10
+
+# JSON Processing
+jsonify==0.5
+
+# Testing
+pytest==7.4.0
+pytest-cov==4.1.0
+
+# Code Quality
+flake8==6.0.0
+black==23.7.0
+pylint==2.17.5
+
+# Utilities
+requests==2.31.0
+tqdm==4.66.1
+python-dateutil==2.8.2
+
+# Production Server
+gunicorn==21.2.0
+python-multipart==0.0.6
+
+# Logging
+python-json-logger==2.0.7
+
+# Additional imaging support
+tensorflow==2.13.0
